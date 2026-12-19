@@ -16,18 +16,22 @@ def main():
     p.add_argument("--facecam-width", type=int, default=420)
     p.add_argument("--crf", type=int, default=20)
     a = p.parse_args()
+    if a.duration <= 0:
+        sys.exit("--duration must be greater than 0")
+    if a.facecam_width < 16:
+        sys.exit("--facecam-width must be at least 16")
     if not shutil.which("ffmpeg"):
         sys.exit("ffmpeg not found. Install it first: https://ffmpeg.org/download.html")
     base = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30[main]"
     if a.facecam:
-        w = a.facecam_width; h = int(w * 9 / 16)
+        w = a.facecam_width - a.facecam_width % 2; h = int(w * 9 / 16) // 2 * 2
         fc = base + f";[1:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}[cam];[main][cam]overlay=W-w-24:24[v]"
         inputs = ["-ss", str(a.start), "-i", a.input, "-stream_loop", "-1", "-i", a.facecam]
     else:
         fc = base + ";[main]null[v]"
         inputs = ["-ss", str(a.start), "-i", a.input]
     cmd = ["ffmpeg","-y",*inputs,"-t",str(a.duration),"-filter_complex",fc,
-           "-map","[v]","-map","0:a","-c:v","libx264","-preset","veryfast",
+           "-map","[v]","-map","0:a?","-c:v","libx264","-preset","veryfast",
            "-crf",str(a.crf),"-c:a","aac","-movflags","+faststart",a.output]
     print("Running:", " ".join(cmd))
     raise SystemExit(subprocess.call(cmd))
